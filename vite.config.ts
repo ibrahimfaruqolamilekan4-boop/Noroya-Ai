@@ -18,6 +18,7 @@ export default defineConfig(() => {
     server: {
       hmr: false,
       watch: null,
+      allowedHosts: [".boxd.sh"],
     },
   };
 });

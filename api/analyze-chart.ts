@@ -1,5 +1,11 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { getAssetPlaybook } from "./_lib/playbooks.js";
+import {
+  GEMINI_PRIMARY_MODEL,
+  getGeminiModelList,
+  isGemini4Model,
+  sanitizeModelConfig,
+} from "./_lib/modelConfig.js";
 
 type TradingStyle = "SCALP" | "NORMAL";
 
@@ -29,14 +35,14 @@ async function fetchLiveNewsRisk(
     const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5500));
     const promptText = `Today is ${todayStr}. Check if there are any high-impact economic calendar events (CPI, NFP, FOMC, Powell speech, GDP, ECB/BoE/BoJ rates) or breaking market catalysts affecting ${symbol} (${playbook.newsQueryHint}) today or within the next 24 hours. Reply in 2 concise plain-English sentences starting with RISK_LEVEL: LOW, MEDIUM, or HIGH.`;
     const searchPromise = (async () => {
-      for (const modelName of ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]) {
+      for (const modelName of getGeminiModelList()) {
         try {
           return await ai.models.generateContent({
             model: modelName,
             contents: promptText,
             config: {
               tools: [{ googleSearch: {} }],
-              ...(modelName.startsWith("gemini-4")
+              ...(isGemini4Model(modelName)
                 ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
                 : {}),
             },
@@ -214,9 +220,7 @@ async function generateGeminiContent(
   primaryModel: string,
   params: any
 ): Promise<{ response: any; modelUsed: string }> {
-  const modelsToTry = Array.from(
-    new Set([primaryModel, "gemini-4-hydrogen", "gemini-3.1-flash-lite"])
-  );
+  const modelsToTry = getGeminiModelList(primaryModel);
 
   const delayHelper = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   let lastError: any = null;
@@ -224,13 +228,7 @@ async function generateGeminiContent(
   for (const modelName of modelsToTry) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const sanitizedConfig = { ...(params.config || {}) };
-        if (modelName.startsWith("gemini-4")) {
-          delete sanitizedConfig.temperature;
-          delete sanitizedConfig.topP;
-          delete sanitizedConfig.topK;
-          delete sanitizedConfig.candidateCount;
-        }
+        const sanitizedConfig = sanitizeModelConfig(modelName, params.config || {});
 
         const response = await ai.models.generateContent({
           ...params,
@@ -266,11 +264,22 @@ async function generateGeminiContent(
 }
 
 function getSessionWindows() {
-  const nyTimeStr = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
-  const nyDate = new Date(nyTimeStr);
-  const nyHour = nyDate.getHours();
-  const nyMin = nyDate.getMinutes();
+  // Read the New York wall clock via formatToParts so server or client
+  // timezone never shifts the session windows.
+  const nyParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const nyHour = Number(nyParts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+  const nyMin = Number(nyParts.find((p) => p.type === "minute")?.value ?? "0");
   const nyDecimal = nyHour + nyMin / 60;
+  const nyTimeStr = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date());
 
   let killZoneStatus: "ACTIVE_LONDON" | "ACTIVE_NY" | "ACTIVE_NY_PM" | "INACTIVE" = "INACTIVE";
   let killZoneName = "Quiet / Off-Peak Session";
@@ -830,7 +839,7 @@ Respond strictly with a single valid raw JSON object (no markdown fences) matchi
       text: `Analyze ${symbol || "Market Asset"} on the ${timeframe || "H1"} timeframe at live price ${currentPrice || quantContext?.livePrice || "visible on chart"} and give a practical ${isScalp ? "SCALP SETUP (quick trade, tight SL, fast TPs)" : "NORMAL TRADE SETUP (day/swing trade, clean S/R pullback, realistic TPs)"} for an everyday retail trader. Also populate both scalpPlan and normalPlan using the live market data. Keep all language simple, clear, and actionable.`,
     };
 
-    const { response, modelUsed } = await generateGeminiContent(ai, "gemini-4-hydrogen", {
+    const { response, modelUsed } = await generateGeminiContent(ai, GEMINI_PRIMARY_MODEL, {
       contents: {
         parts: [...contentParts, textPart],
       },

@@ -200,7 +200,12 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
 
             <div className="flex items-center gap-3 bg-[#E8ECF2] border border-slate-300 rounded-xl px-4 py-2.5">
               <div>
-                <div className="text-[10px] text-slate-500">Setup Score</div>
+                <div
+                  className="text-[11px] text-slate-500"
+                  title="How many of the confluence checks this setup passes. This is NOT a win probability."
+                >
+                  Setup Completeness
+                </div>
                 <div
                   className={`text-xl font-mono font-bold tabular-nums ${
                     evaluation.highProbabilityTrigger ? "text-emerald-700" : "text-amber-700"
@@ -232,7 +237,12 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
               : "bg-amber-50/70 border-amber-300 text-amber-950"
           }`}
         >
-          <span>{evaluation.confluenceFormulaBanner}</span>
+          <span>
+            {evaluation.confluenceFormulaBanner}
+            <span className="block font-sans text-[11px] opacity-70 mt-1">
+              Setup completeness is a checklist score, not a win probability.
+            </span>
+          </span>
           <span className="font-bold shrink-0 tabular-nums">
             Risk:Reward {evaluation.executionCard.riskRewardRatio}
           </span>

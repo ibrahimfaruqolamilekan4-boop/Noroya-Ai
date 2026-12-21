@@ -266,10 +266,17 @@ export function detectActiveICTKillzone(): {
   windowName: string;
   weightBonus: number;
 } {
-  const nyTimeStr = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
-  const nyDate = new Date(nyTimeStr);
-  const hour = nyDate.getHours();
-  const min = nyDate.getMinutes();
+  // Read the New York wall clock via formatToParts so the result is identical
+  // regardless of the user's browser timezone (re-parsing a locale string is
+  // interpreted in local time and shifts every killzone outside NY).
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+  const min = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
   const dec = hour + min / 60;
 
   if (dec >= 10.0 && dec <= 11.0) {
@@ -1581,18 +1588,30 @@ export function computeMarketRegimeTelemetry(candles: StandardCandle[]): MarketR
   const ema50 = ema50Arr[ema50Arr.length - 1];
   const ema200 = ema200Arr ? ema200Arr[ema200Arr.length - 1] : null;
 
-  // RSI(14)
-  let gains = 0;
-  let losses = 0;
+  // RSI(14) — Wilder's smoothing, matching TradingView's ta.rsi
   const rsiPeriod = 14;
-  for (let i = closes.length - rsiPeriod; i < closes.length; i++) {
-    const diff = closes[i] - closes[i - 1];
-    if (diff > 0) gains += diff;
-    else losses -= diff;
+  let avgGain = 0;
+  let avgLoss = 0;
+  if (closes.length > rsiPeriod) {
+    let seedGain = 0;
+    let seedLoss = 0;
+    for (let i = 1; i <= rsiPeriod; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff > 0) seedGain += diff;
+      else seedLoss -= diff;
+    }
+    avgGain = seedGain / rsiPeriod;
+    avgLoss = seedLoss / rsiPeriod;
+    for (let i = rsiPeriod + 1; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      const gain = diff > 0 ? diff : 0;
+      const loss = diff < 0 ? -diff : 0;
+      avgGain = (avgGain * (rsiPeriod - 1) + gain) / rsiPeriod;
+      avgLoss = (avgLoss * (rsiPeriod - 1) + loss) / rsiPeriod;
+    }
   }
-  const avgGain = gains / rsiPeriod;
-  const avgLoss = losses / rsiPeriod;
-  const rsi14 = avgLoss === 0 ? 100 : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
+  const rsi14 =
+    avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(1));
 
   // ADX(14) approximation for trend strength
   let plusDmSum = 0;
