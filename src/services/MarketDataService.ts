@@ -202,6 +202,11 @@ export function getDerivSymbolName(ticker: string): string {
     DEX900: "DEX900UP",
     DEX1500: "DEX1500UP",
 
+    // Drift Switching Indices
+    DRIFT10: "1HZ10V",
+    DRIFT20: "1HZ25V",
+    DRIFT30: "1HZ30V",
+
     // Major & Minor Forex Pairs
     EURUSD: "frxEURUSD",
     GBPUSD: "frxGBPUSD",
@@ -699,10 +704,10 @@ export class MarketDataService {
       futuresTelemetry: null,
     });
 
-    // 1. REST Backfill: Fetch last 300 candles + 24h OI delta in parallel
+    // 1. REST Backfill: Fetch last 500 candles + 24h OI delta in parallel
     try {
       const [normalized, oiDelta24h] = await Promise.all([
-        this.fetchBybitRestCandles(bybitSym, interval, 300),
+        this.fetchBybitRestCandles(bybitSym, interval, 500),
         this.fetchBybitOiDelta24h(bybitSym),
       ]);
 
@@ -981,7 +986,7 @@ export class MarketDataService {
           JSON.stringify({
             ticks_history: derivSymbol,
             adjust_start_time: 1,
-            count: 300,
+            count: 500,
             end: "latest",
             start: 1,
             style: "candles",

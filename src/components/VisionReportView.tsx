@@ -668,8 +668,11 @@ export const VisionReportView: React.FC<VisionReportViewProps> = ({
           </div>
 
           {analysis.educationalInsight && (
-            <div className="p-3 rounded-lg bg-[#E8ECF2] border border-slate-300 text-slate-700 flex items-start gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-lg bg-[#E8ECF2] border border-slate-300 text-slate-700 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-700">
+                <BookOpen className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Trading Scholar Canon Insight (Douglas · Sakata · Nison · Ichimoku · Brooks)</span>
+              </div>
               <p className="leading-relaxed">{analysis.educationalInsight}</p>
             </div>
           )}

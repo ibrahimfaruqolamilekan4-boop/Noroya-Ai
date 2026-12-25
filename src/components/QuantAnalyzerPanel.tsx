@@ -12,6 +12,9 @@ import {
   BarChart3,
   Zap,
   Activity,
+  Copy,
+  Send,
+  Share2,
 } from "lucide-react";
 import { SyntheticSymbol } from "../data/symbols";
 import {
@@ -24,6 +27,8 @@ import {
   TradingStyle,
 } from "../lib/quantEngine";
 import { useMarketData } from "../hooks/useMarketData";
+import { SignalExecutionModal } from "./SignalExecutionModal";
+import { SignalExecutionPayload } from "../services/WebhookDispatcherService";
 
 interface QuantAnalyzerPanelProps {
   symbol: SyntheticSymbol;
@@ -32,6 +37,7 @@ interface QuantAnalyzerPanelProps {
   onTradingStyleChange?: (style: TradingStyle) => void;
   aiAnalysisResult?: any;
   onEvaluationChange?: (evaluation: QuantitativeEvaluation) => void;
+  onOpenBacktest?: () => void;
   onSyncLevelsToWorkspace?: (levels: {
     entry: number;
     stopLoss: number;
@@ -47,9 +53,11 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
   onTradingStyleChange,
   aiAnalysisResult,
   onEvaluationChange,
+  onOpenBacktest,
   onSyncLevelsToWorkspace,
 }) => {
   const [fundingCountdown, setFundingCountdown] = useState<string>(getNextFundingCountdown());
+  const [isExecutionModalOpen, setIsExecutionModalOpen] = useState<boolean>(false);
 
   const { candles, latestCandle, futuresTelemetry, telemetry, mtfCandles, isMtfLoading, smtReference } =
     useMarketData(symbol, timeframe);
@@ -89,6 +97,26 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
   const isScalp = tradingStyle === "SCALP";
   const fm = futuresTelemetry || symbol.futuresMetrics;
   const sm = evaluation.syntheticMetrics;
+
+  const signalPayload: SignalExecutionPayload = {
+    symbol,
+    timeframe,
+    tradingStyle: tradingStyle || "NORMAL",
+    orderType: evaluation.executionCard.orderType,
+    directionalBias: evaluation.directionalBias,
+    entryZoneLow: evaluation.executionCard.entryZoneLow,
+    entryZoneHigh: evaluation.executionCard.entryZoneHigh,
+    optimalEntry705: evaluation.executionCard.optimalEntry705,
+    invalidationSL: evaluation.executionCard.invalidationSL,
+    tp1: evaluation.executionCard.tp1_1272,
+    tp2: evaluation.executionCard.tp2_1618,
+    tp3: evaluation.executionCard.tp3_2000,
+    riskRewardRatio: evaluation.executionCard.riskRewardRatio,
+    confluenceScorePct: evaluation.confluenceScorePct,
+    alignedModulesCount: evaluation.alignedModulesCount,
+    holdTime: evaluation.executionCard.holdTime,
+    timestamp: Date.now(),
+  };
 
   return (
     <div className="space-y-5 text-slate-900">
@@ -336,28 +364,53 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-300 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-300 text-xs">
           <span className="text-slate-600">
             Action:{" "}
             <strong className="text-slate-900 font-mono">{evaluation.executionCard.orderType}</strong> ·{" "}
             {telemetry.activeCandleCount} live candles loaded
           </span>
-          {onSyncLevelsToWorkspace && (
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* One-Click Copy & Webhook Execution Button */}
             <button
               type="button"
-              onClick={() =>
-                onSyncLevelsToWorkspace({
-                  entry: evaluation.executionCard.optimalEntry705,
-                  stopLoss: evaluation.executionCard.invalidationSL,
-                  tp1: evaluation.executionCard.tp1_1272,
-                  tp2: evaluation.executionCard.tp2_1618,
-                })
-              }
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => setIsExecutionModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors cursor-pointer shadow-xs"
+              title="Copy signal for Telegram / Discord / MT5 or dispatch via Webhook"
             >
-              Send Levels to Risk Sizer &amp; Chart
+              <Copy className="h-3.5 w-3.5" />
+              <span>Copy Signal / Webhook</span>
             </button>
-          )}
+
+            {onOpenBacktest && (
+              <button
+                type="button"
+                onClick={onOpenBacktest}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-[#E8ECF2] hover:bg-[#DFE4EB] text-slate-800 font-semibold transition-colors cursor-pointer"
+              >
+                <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Hit-Rate Simulator</span>
+              </button>
+            )}
+
+            {onSyncLevelsToWorkspace && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSyncLevelsToWorkspace({
+                    entry: evaluation.executionCard.optimalEntry705,
+                    stopLoss: evaluation.executionCard.invalidationSL,
+                    tp1: evaluation.executionCard.tp1_1272,
+                    tp2: evaluation.executionCard.tp2_1618,
+                  })
+                }
+                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Send Levels to Risk Sizer
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -530,6 +583,67 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
         </div>
       )}
 
+      {/* TECHNICAL INDICATOR CONFLUENCE STRIP */}
+      {evaluation.indicatorConfluence && (
+        <div className="rounded-xl bg-[#F1F4F8] border border-slate-300 p-4 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between border-b border-slate-300/80 pb-2">
+            <div className="flex items-center gap-2 font-bold text-slate-900">
+              <Activity className="h-4 w-4 text-emerald-600" />
+              <span>Technical Indicator Matrix (RSI 14 · EMA 20/50 · Dynamic Volatility)</span>
+            </div>
+            <span
+              className={`font-mono font-semibold px-2 py-0.5 rounded text-[11px] ${
+                evaluation.indicatorConfluence.emaTrend === "BULLISH_STACK"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : evaluation.indicatorConfluence.emaTrend === "BEARISH_STACK"
+                  ? "bg-rose-100 text-rose-800"
+                  : "bg-slate-200 text-slate-700"
+              }`}
+            >
+              {evaluation.indicatorConfluence.emaTrend === "BULLISH_STACK"
+                ? "Bullish Trend Stack"
+                : evaluation.indicatorConfluence.emaTrend === "BEARISH_STACK"
+                ? "Bearish Trend Stack"
+                : "Consolidating / Mixed EMAs"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums">
+            <div className="p-2.5 rounded-lg bg-[#E8ECF2] border border-slate-300/80">
+              <span className="text-slate-500 font-sans block text-[11px]">RSI (14)</span>
+              <span
+                className={`font-bold text-sm block mt-0.5 ${
+                  evaluation.indicatorConfluence.rsiRegime === "OVERSOLD"
+                    ? "text-emerald-700"
+                    : evaluation.indicatorConfluence.rsiRegime === "OVERBOUGHT"
+                    ? "text-rose-600"
+                    : "text-slate-800"
+                }`}
+              >
+                {evaluation.indicatorConfluence.rsi14} ({evaluation.indicatorConfluence.rsiRegime})
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[#E8ECF2] border border-slate-300/80">
+              <span className="text-slate-500 font-sans block text-[11px]">Fast EMA (20)</span>
+              <span className="font-bold text-sm text-slate-900 block mt-0.5">
+                {formatPrice(evaluation.indicatorConfluence.ema20, symbol)}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[#E8ECF2] border border-slate-300/80">
+              <span className="text-slate-500 font-sans block text-[11px]">Trend EMA (50)</span>
+              <span className="font-bold text-sm text-slate-900 block mt-0.5">
+                {formatPrice(evaluation.indicatorConfluence.ema50, symbol)}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[#E8ECF2] border border-slate-300/80">
+              <span className="text-slate-500 font-sans block text-[11px]">ATR Volatility</span>
+              <span className="font-bold text-sm text-emerald-700 block mt-0.5">
+                {evaluation.indicatorConfluence.volatilityAtrPct}% of price
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 5-POINT SETUP CHECKLIST GRID */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {evaluation.modules.map((mod, idx) => {
@@ -685,6 +799,13 @@ export const QuantAnalyzerPanel: React.FC<QuantAnalyzerPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* One-Click Copy & Webhook Dispatcher Modal */}
+      <SignalExecutionModal
+        isOpen={isExecutionModalOpen}
+        onClose={() => setIsExecutionModalOpen(false)}
+        signalPayload={signalPayload}
+      />
     </div>
   );
 };
