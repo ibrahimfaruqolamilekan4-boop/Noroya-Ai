@@ -113,6 +113,22 @@ export interface FibonacciMatrix {
   filterExplanation: string;
 }
 
+export interface IndicatorConfluence {
+  rsi14: number;
+  rsiRegime: "OVERSOLD" | "OVERBOUGHT" | "NEUTRAL";
+  ema20: number;
+  ema50: number;
+  ema200?: number;
+  emaTrend: "BULLISH_STACK" | "BEARISH_STACK" | "MIXED";
+  macd?: {
+    macdLine: number;
+    signalLine: number;
+    histogram: number;
+    crossStatus: "BULLISH_CROSS" | "BEARISH_CROSS" | "NEUTRAL";
+  };
+  volatilityAtrPct: number;
+}
+
 export interface QuantitativeEvaluation {
   symbol: SyntheticSymbol;
   timeframe: string;
@@ -156,6 +172,7 @@ export interface QuantitativeEvaluation {
     swings: SwingPoint[];
   };
   smtDivergence: SmtDivergenceResult;
+  indicatorConfluence?: IndicatorConfluence;
   syntheticMetrics?: SyntheticTelemetryMetrics;
   candlestickTrigger: {
     patternName: string;
@@ -231,6 +248,7 @@ export interface StructuralScanResult {
     alignmentNote: string;
   };
   smtDivergence: SmtDivergenceResult;
+  indicatorConfluence?: IndicatorConfluence;
   syntheticMetrics?: SyntheticTelemetryMetrics;
   priceChange24BarsPct: number;
   killzone: {
@@ -322,6 +340,68 @@ function computeATR(candles: StandardCandle[], period: number = 14): number {
     sum += tr;
   }
   return sum / Math.max(1, slice.length - 1);
+}
+
+export function computeRSI(candles: StandardCandle[], period: number = 14): number {
+  if (!candles || candles.length <= period) return 50;
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = candles.length - period; i < candles.length; i++) {
+    const change = candles[i].close - candles[i - 1].close;
+    if (change >= 0) gains += change;
+    else losses += Math.abs(change);
+  }
+
+  const avgGain = gains / period;
+  const avgLoss = losses / period;
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return Number((100 - 100 / (1 + rs)).toFixed(2));
+}
+
+export function computeEMA(candles: StandardCandle[], period: number): number {
+  if (!candles || candles.length === 0) return 0;
+  if (candles.length < period) return candles[candles.length - 1].close;
+
+  const k = 2 / (period + 1);
+  let ema = candles.slice(0, period).reduce((acc, c) => acc + c.close, 0) / period;
+
+  for (let i = period; i < candles.length; i++) {
+    ema = candles[i].close * k + ema * (1 - k);
+  }
+  return Number(ema.toFixed(5));
+}
+
+export function computeIndicatorConfluence(candles: StandardCandle[], atr: number): IndicatorConfluence {
+  const rsi = computeRSI(candles, 14);
+  const ema20 = computeEMA(candles, 20);
+  const ema50 = computeEMA(candles, 50);
+  const ema200 = candles.length >= 200 ? computeEMA(candles, 200) : undefined;
+
+  let rsiRegime: IndicatorConfluence["rsiRegime"] = "NEUTRAL";
+  if (rsi <= 32) rsiRegime = "OVERSOLD";
+  else if (rsi >= 68) rsiRegime = "OVERBOUGHT";
+
+  let emaTrend: IndicatorConfluence["emaTrend"] = "MIXED";
+  if (ema20 > ema50 && (!ema200 || ema50 > ema200)) {
+    emaTrend = "BULLISH_STACK";
+  } else if (ema20 < ema50 && (!ema200 || ema50 < ema200)) {
+    emaTrend = "BEARISH_STACK";
+  }
+
+  const currentPrice = candles.length > 0 ? candles[candles.length - 1].close : 1;
+  const volatilityAtrPct = currentPrice > 0 ? Number(((atr / currentPrice) * 100).toFixed(2)) : 1.0;
+
+  return {
+    rsi14: rsi,
+    rsiRegime,
+    ema20,
+    ema50,
+    ema200,
+    emaTrend,
+    volatilityAtrPct,
+  };
 }
 
 // 1. N-bar fractal Swing High / Swing Low detector (default 2 left + 2 right = 5-bar fractal)
@@ -1020,6 +1100,8 @@ export function evaluateStructuralScan(
       ? Number((((basePrice - closedCandles[refIdx].close) / closedCandles[refIdx].close) * 100).toFixed(2))
       : 0;
 
+  const indicatorConfluence = computeIndicatorConfluence(closedCandles, atr);
+
   return {
     symbol,
     timeframe,
@@ -1066,6 +1148,7 @@ export function evaluateStructuralScan(
       alignmentNote,
     },
     smtDivergence,
+    indicatorConfluence,
     syntheticMetrics,
     priceChange24BarsPct,
     killzone,
@@ -1513,6 +1596,7 @@ export function evaluateLiveTick(
       swings: structural.swings,
     },
     smtDivergence: structural.smtDivergence,
+    indicatorConfluence: structural.indicatorConfluence,
     syntheticMetrics: structural.syntheticMetrics,
     candlestickTrigger: {
       patternName: structural.detectedPattern,

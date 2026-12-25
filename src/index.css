@@ -7,47 +7,100 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  color-scheme: dark;
+  --obsidian-bg: #0B0E11;
+  --obsidian-surface: rgba(18, 22, 28, 0.78);
+  --obsidian-inset: #151A22;
+  --obsidian-recessed: #0D1117;
+  --obsidian-border: rgba(255, 255, 255, 0.08);
+  --emerald-accent: #10B981;
+  --emerald-mint: #34D399;
+}
+
+html.theme-light {
+  color-scheme: light;
+}
+
 body {
-  background-color: #E4E8EE;
-  color: #0F172A;
+  background-color: #0B0E11;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.09), transparent),
+    radial-gradient(ellipse 50% 40% at 95% 20%, rgba(6, 182, 212, 0.04), transparent);
+  color: #F1F5F9;
   font-family: var(--font-sans);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+html.theme-light body {
+  background-color: #E4E8EE;
+  background-image: none;
+  color: #0F172A;
 }
 
 .font-mono {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars */
+/* Custom sleek Obsidian scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F3;
+  background: #0D1117;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #242C38;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #059669;
+  background: #10B981;
+}
+
+html.theme-light ::-webkit-scrollbar-track {
+  background: #F1F5F3;
+}
+html.theme-light ::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Obsidian Frosted Glassmorphism utilities */
+.obsidian-glass {
+  background: rgba(18, 22, 28, 0.76);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.obsidian-inset {
+  background: rgba(13, 17, 23, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .glow-green {
-  box-shadow: 0 4px 20px rgba(5, 150, 105, 0.12);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.18);
 }
 
 .glow-red {
-  box-shadow: 0 4px 20px rgba(225, 29, 72, 0.10);
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.16);
 }
 
 .glow-cyan {
-  box-shadow: 0 4px 20px rgba(5, 150, 105, 0.10);
+  box-shadow: 0 0 24px rgba(6, 182, 212, 0.14);
 }
 
 @keyframes scanning {
@@ -57,4 +110,131 @@ body {
 
 .animate-scan {
   animation: scanning 2.5s linear infinite;
+}
+
+/* ============================================================================
+   OBSIDIAN THEME ADAPTER LAYER FOR EXISTING COMPONENTS
+   Applies cleanly when html does NOT have .theme-light, preserving sharp contrast
+   ============================================================================ */
+html:not(.theme-light) .bg-\[\#E4E8EE\] {
+  background-color: #0B0E11 !important;
+}
+
+html:not(.theme-light) .bg-\[\#F1F4F8\],
+html:not(.theme-light) .bg-\[\#ECEFF4\]\/95,
+html:not(.theme-light) .bg-\[\#ECEFF4\] {
+  background-color: rgba(18, 22, 28, 0.78) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html:not(.theme-light) .bg-\[\#E8ECF2\],
+html:not(.theme-light) .bg-\[\#E8EDF3\] {
+  background-color: #151A22 !important;
+}
+
+html:not(.theme-light) .bg-\[\#DFE4EB\] {
+  background-color: #0D1117 !important;
+}
+
+html:not(.theme-light) .bg-\[\#F8FAFC\] {
+  background-color: #10141A !important;
+}
+
+html:not(.theme-light) .bg-white {
+  background-color: #161B23 !important;
+}
+
+html:not(.theme-light) .border-slate-300,
+html:not(.theme-light) .border-slate-300\/80,
+html:not(.theme-light) .border-slate-300\/90,
+html:not(.theme-light) .border-slate-300\/60,
+html:not(.theme-light) .border-slate-300\/70,
+html:not(.theme-light) .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+html:not(.theme-light) .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+html:not(.theme-light) .text-slate-900 {
+  color: #F1F5F9 !important;
+}
+html:not(.theme-light) .text-slate-800 {
+  color: #E2E8F0 !important;
+}
+html:not(.theme-light) .text-slate-700 {
+  color: #CBD5E1 !important;
+}
+html:not(.theme-light) .text-slate-600 {
+  color: #94A3B8 !important;
+}
+html:not(.theme-light) .text-slate-500 {
+  color: #64748B !important;
+}
+
+/* Status Tints in Obsidian Mode */
+html:not(.theme-light) .bg-emerald-50,
+html:not(.theme-light) .bg-emerald-50\/70,
+html:not(.theme-light) .bg-emerald-50\/60 {
+  background-color: rgba(16, 185, 129, 0.11) !important;
+}
+html:not(.theme-light) .border-emerald-300,
+html:not(.theme-light) .border-emerald-400 {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+html:not(.theme-light) .text-emerald-950,
+html:not(.theme-light) .text-emerald-900,
+html:not(.theme-light) .text-emerald-800,
+html:not(.theme-light) .text-emerald-700 {
+  color: #34D399 !important;
+}
+
+html:not(.theme-light) .bg-rose-50,
+html:not(.theme-light) .bg-rose-50\/50 {
+  background-color: rgba(244, 63, 94, 0.11) !important;
+}
+html:not(.theme-light) .border-rose-300 {
+  border-color: rgba(244, 63, 94, 0.32) !important;
+}
+html:not(.theme-light) .text-rose-900,
+html:not(.theme-light) .text-rose-700,
+html:not(.theme-light) .text-rose-600 {
+  color: #FB7185 !important;
+}
+
+html:not(.theme-light) .bg-amber-50,
+html:not(.theme-light) .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.11) !important;
+}
+html:not(.theme-light) .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+html:not(.theme-light) .text-amber-950,
+html:not(.theme-light) .text-amber-800,
+html:not(.theme-light) .text-amber-700 {
+  color: #FBBF24 !important;
+}
+
+html:not(.theme-light) .bg-blue-50,
+html:not(.theme-light) .bg-sky-50 {
+  background-color: rgba(56, 189, 248, 0.10) !important;
+}
+html:not(.theme-light) .text-blue-900,
+html:not(.theme-light) .text-blue-800,
+html:not(.theme-light) .text-blue-700 {
+  color: #38BDF8 !important;
+}
+
+html:not(.theme-light) select option {
+  background-color: #12161C;
+  color: #F1F5F9;
+}
+
+html:not(.theme-light) input,
+html:not(.theme-light) select,
+html:not(.theme-light) textarea {
+  color-scheme: dark;
 }

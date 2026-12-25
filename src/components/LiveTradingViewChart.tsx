@@ -14,6 +14,10 @@ import {
   Layers,
   Crosshair,
   Camera,
+  Bell,
+  BellOff,
+  Share2,
+  Copy,
 } from "lucide-react";
 import { SyntheticSymbol } from "../data/symbols";
 import { useMarketData } from "../hooks/useMarketData";
@@ -179,7 +183,7 @@ export default function LiveTradingViewChart({
   const [showFibOte, setShowFibOte] = useState<boolean>(true);
   const [showExecutionLines, setShowExecutionLines] = useState<boolean>(true);
   const [showRsi, setShowRsi] = useState<boolean>(true);
-  const [darkChart, setDarkChart] = useState<boolean>(false);
+  const [darkChart, setDarkChart] = useState<boolean>(true);
   const [divergences, setDivergences] = useState<DivergenceInfo[]>([]);
 
   // Manual interactive levels
@@ -188,6 +192,12 @@ export default function LiveTradingViewChart({
   const [tempTP1, setTempTP1] = useState<number>(0);
   const [tempTP2, setTempTP2] = useState<number>(0);
   const [syncStatus, setSyncStatus] = useState<boolean>(false);
+
+  // Price Action Alert Engine
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(true);
+  const [lastAlertEvent, setLastAlertEvent] = useState<string | null>(null);
+  const [copiedSignal, setCopiedSignal] = useState<boolean>(false);
+  const alertedRef = useRef<{ [key: string]: number }>({});
 
   // Sync levels with workspace / AI result / quantEngine
   useEffect(() => {
@@ -239,12 +249,12 @@ export default function LiveTradingViewChart({
 
     const container = chartContainerRef.current;
 
-    // Comfortable Slate-Gray workstation canvas by default, or Institutional Dark Slate when toggled
-    const chartBg = darkChart ? "#0F172A" : "#F1F4F8";
-    const chartText = darkChart ? "#CBD5E1" : "#334155";
-    const gridColor = darkChart ? "rgba(51, 65, 85, 0.45)" : "rgba(148, 163, 184, 0.28)";
-    const borderColor = darkChart ? "rgba(71, 85, 105, 0.6)" : "rgba(148, 163, 184, 0.45)";
-    const rsiBg = darkChart ? "#111C33" : "#E8ECF2";
+    // Obsidian Institutional Chart Canvas by default, or Alpine Slate when toggled
+    const chartBg = darkChart ? "#0B0E11" : "#F1F4F8";
+    const chartText = darkChart ? "#94A3B8" : "#334155";
+    const gridColor = darkChart ? "rgba(255, 255, 255, 0.045)" : "rgba(148, 163, 184, 0.28)";
+    const borderColor = darkChart ? "rgba(255, 255, 255, 0.09)" : "rgba(148, 163, 184, 0.45)";
+    const rsiBg = darkChart ? "#0D1117" : "#E8ECF2";
 
     const chart: any = createChart(container, {
       width: container.clientWidth,
@@ -271,11 +281,11 @@ export default function LiveTradingViewChart({
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#059669",
-      downColor: "#dc2626",
+      upColor: "#10B981",
+      downColor: "#F43F5E",
       borderVisible: false,
-      wickUpColor: "#059669",
-      wickDownColor: "#dc2626",
+      wickUpColor: "#10B981",
+      wickDownColor: "#F43F5E",
     });
 
     chartRef.current = chart;
@@ -414,7 +424,7 @@ export default function LiveTradingViewChart({
     redrawOverlays();
   }, [candles, darkChart]);
 
-  // Update live candle on every intra-candle tick
+  // Update live candle on every intra-candle tick & evaluate live price alerts
   useEffect(() => {
     if (!candleSeriesRef.current || !latestCandle) return;
     try {
@@ -426,7 +436,66 @@ export default function LiveTradingViewChart({
         close: latestCandle.close,
       });
     } catch {}
-  }, [latestCandle]);
+
+    // Live Alert Engine
+    if (alertsEnabled && tempEntry > 0) {
+      const now = Date.now();
+      const price = latestCandle.close;
+      const isBull = tempTP1 > tempEntry;
+      const atrThreshold = (symbol.atrDefault || Math.abs(tempEntry - tempSL) * 0.15) * 0.5;
+
+      // 1. Entry Zone Proximity Alert
+      if (Math.abs(price - tempEntry) <= atrThreshold) {
+        if (!alertedRef.current["entry"] || now - alertedRef.current["entry"] > 180000) {
+          alertedRef.current["entry"] = now;
+          const msg = `⚡ ${symbol.ticker} reached Entry Zone (${formatPrice(tempEntry, symbol)})!`;
+          setLastAlertEvent(msg);
+          playAlertSound("entry");
+        }
+      }
+
+      // 2. TP1 Alert
+      const tp1Hit = isBull ? price >= tempTP1 : price <= tempTP1;
+      if (tempTP1 > 0 && tp1Hit) {
+        if (!alertedRef.current["tp1"] || now - alertedRef.current["tp1"] > 300000) {
+          alertedRef.current["tp1"] = now;
+          const msg = `🎯 ${symbol.ticker} reached Take Profit 1 (${formatPrice(tempTP1, symbol)})!`;
+          setLastAlertEvent(msg);
+          playAlertSound("tp");
+        }
+      }
+
+      // 3. Stop Loss Invalidation Alert
+      const slHit = isBull ? price <= tempSL : price >= tempSL;
+      if (tempSL > 0 && slHit) {
+        if (!alertedRef.current["sl"] || now - alertedRef.current["sl"] > 300000) {
+          alertedRef.current["sl"] = now;
+          const msg = `🛑 ${symbol.ticker} hit Stop Loss level (${formatPrice(tempSL, symbol)}).`;
+          setLastAlertEvent(msg);
+          playAlertSound("sl");
+        }
+      }
+    }
+  }, [latestCandle, alertsEnabled, tempEntry, tempSL, tempTP1, symbol.ticker]);
+
+  const playAlertSound = (type: "entry" | "tp" | "sl") => {
+    try {
+      if (typeof window === "undefined" || !window.AudioContext) return;
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      const freq = type === "tp" ? 880 : type === "entry" ? 587.33 : 330;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {}
+  };
 
   const clearPriceLines = () => {
     if (!candleSeriesRef.current) return;
@@ -451,50 +520,46 @@ export default function LiveTradingViewChart({
       } catch {}
     };
 
-    // 1. Order Block & Fair Value Gap Overlays from real quantEngine
+    // 1. Order Block & Fair Value Gap Overlays from real quantEngine (multiple fresh OBs & FVGs)
     if (showSmcZones && quantEvaluation?.overlays) {
-      const topOb = quantEvaluation.overlays.orderBlocks[quantEvaluation.overlays.orderBlocks.length - 1];
-      if (topOb) {
-        const isBullOb = topOb.type.includes("BULLISH");
-        const obColor = isBullOb ? "#0284c7" : "#d97706";
-        const label = topOb.type.includes("BREAKER")
-          ? isBullOb
-            ? "BULL BREAKER"
-            : "BEAR BREAKER"
-          : isBullOb
-          ? "BULL OB"
-          : "BEAR OB";
+      const obs = quantEvaluation.overlays.orderBlocks.slice(-3);
+      obs.forEach((ob, idx) => {
+        const isBullOb = ob.type.includes("BULLISH");
+        const obColor = isBullOb ? (idx === obs.length - 1 ? "#0284c7" : "rgba(2, 132, 199, 0.65)") : (idx === obs.length - 1 ? "#d97706" : "rgba(217, 119, 6, 0.65)");
+        const label = ob.type.includes("BREAKER")
+          ? isBullOb ? "BULL BB" : "BEAR BB"
+          : isBullOb ? "BULL OB" : "BEAR OB";
 
         addLine({
-          price: topOb.top,
+          price: ob.top,
           color: obColor,
-          lineWidth: 1,
+          lineWidth: idx === obs.length - 1 ? 2 : 1,
           lineStyle: 2,
-          axisLabelVisible: true,
-          title: `${label} HIGH`,
+          axisLabelVisible: idx === obs.length - 1,
+          title: `${label} [${formatPrice(ob.top, symbol)}]`,
         });
         addLine({
-          price: topOb.bottom,
+          price: ob.bottom,
           color: obColor,
-          lineWidth: 1,
+          lineWidth: idx === obs.length - 1 ? 2 : 1,
           lineStyle: 2,
           axisLabelVisible: false,
           title: `${label} LOW`,
         });
-      }
+      });
 
-      const openFvg = quantEvaluation.overlays.fairValueGaps[quantEvaluation.overlays.fairValueGaps.length - 1];
-      if (openFvg) {
-        const fvgColor = openFvg.type === "BULLISH" ? "#0d9488" : "#e11d48";
+      const fvgs = quantEvaluation.overlays.fairValueGaps.slice(-3);
+      fvgs.forEach((fvg, idx) => {
+        const fvgColor = fvg.type === "BULLISH" ? (idx === fvgs.length - 1 ? "#0d9488" : "rgba(13, 148, 136, 0.6)") : (idx === fvgs.length - 1 ? "#e11d48" : "rgba(225, 29, 72, 0.6)");
         addLine({
-          price: openFvg.midpointCE,
+          price: fvg.midpointCE,
           color: fvgColor,
           lineWidth: 1,
           lineStyle: 3,
           axisLabelVisible: true,
-          title: `${openFvg.type === "BULLISH" ? "BISI" : "SIBI"} FVG 50% CE`,
+          title: `${fvg.type === "BULLISH" ? "BISI" : "SIBI"} 50% CE`,
         });
-      }
+      });
     }
 
     // 2. Liquidity Pools (PDH/PDL, EQH/EQL, Asian High/Low)
@@ -628,6 +693,24 @@ export default function LiveTradingViewChart({
     if (!risk || !reward) return "N/A";
     return `1:${(reward / risk).toFixed(2)}`;
   }, [tempEntry, tempSL, tempTP2]);
+
+  const handleCopySignal = () => {
+    const isBull = tempTP1 > tempEntry;
+    const orderDirection = isBull ? "BUY" : "SELL";
+    const signalText = `⚡ [QuantSMC Signal] ${orderDirection} ${symbol.ticker} (${timeframe || "H1"})
+Entry Zone: ${formatPrice(tempEntry, symbol)}
+Stop Loss: ${formatPrice(tempSL, symbol)}
+TP1: ${formatPrice(tempTP1, symbol)}
+TP2: ${formatPrice(tempTP2, symbol)}
+R:R: ${liveRRRatio}
+Regime: ${quantEvaluation?.directionalBias || "ACTIVE"}`;
+
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(signalText);
+      setCopiedSignal(true);
+      setTimeout(() => setCopiedSignal(false), 2200);
+    }
+  };
 
   const handleLevelSyncClick = () => {
     if (onSyncLevels) {
@@ -818,6 +901,20 @@ export default function LiveTradingViewChart({
 
           <button
             type="button"
+            onClick={() => setAlertsEnabled(!alertsEnabled)}
+            title="Toggle Live Audio & Visual Price Alerts"
+            className={`flex items-center gap-1.5 text-xs font-semibold py-1.5 px-2.5 rounded-lg border transition-colors cursor-pointer ${
+              alertsEnabled
+                ? "bg-amber-600 text-white border-amber-600"
+                : "bg-[#F1F4F8] border-slate-300 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            {alertsEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+            <span>{alertsEnabled ? "Alerts On" : "Alerts Off"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDarkChart(!darkChart)}
             title="Toggle Slate / Dark Chart Canvas"
             className="flex items-center gap-1.5 text-xs font-semibold py-1.5 px-2.5 rounded-lg border bg-[#F1F4F8] border-slate-300 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
@@ -845,6 +942,16 @@ export default function LiveTradingViewChart({
 
           <button
             type="button"
+            onClick={handleCopySignal}
+            title="Copy Signal to Clipboard for Telegram / MT5"
+            className="px-3 py-1.5 bg-[#F1F4F8] hover:bg-slate-200 text-xs font-semibold text-slate-800 rounded-lg border border-slate-300 transition-colors cursor-pointer flex items-center gap-1.5"
+          >
+            {copiedSignal ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copiedSignal ? "Copied Signal" : "Copy Signal"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleLevelSyncClick}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               syncStatus
@@ -857,6 +964,23 @@ export default function LiveTradingViewChart({
           </button>
         </div>
       </div>
+
+      {/* LIVE ALERT NOTIFICATION BANNER */}
+      {lastAlertEvent && (
+        <div className="bg-amber-100 border border-amber-300 rounded-lg p-3 text-xs font-semibold text-amber-950 flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-amber-700 shrink-0" />
+            <span>{lastAlertEvent}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLastAlertEvent(null)}
+            className="text-[11px] underline text-amber-900 hover:text-amber-950 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* CHART MOUNTING POINT */}
       <div
