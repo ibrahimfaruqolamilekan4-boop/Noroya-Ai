@@ -316,6 +316,9 @@ export const SignalExecutionModal: React.FC<SignalExecutionModalProps> = ({
                   }
                   className="w-full bg-[#E8ECF2] border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-emerald-600"
                 />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Kept in memory only for this session — never saved to localStorage.
+                </p>
               </div>
             )}
 

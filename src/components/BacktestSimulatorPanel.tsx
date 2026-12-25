@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   BarChart3,
   TrendingUp,
@@ -52,11 +52,32 @@ export const BacktestSimulatorPanel: React.FC<BacktestSimulatorPanelProps> = ({
         sampleSize: 300,
         style: tradingStyle,
         minConfluence: 60,
-        maxHoldBars: 35,
+        maxHoldBars: tradingStyle === "SCALP" ? 25 : 45,
       });
     }
     return null;
   });
+
+  // Keep execution style synced with parent workspace toggle
+  useEffect(() => {
+    setStyle(tradingStyle);
+  }, [tradingStyle]);
+
+  // Recompute or clear results whenever symbol, timeframe, or loaded candles change
+  useEffect(() => {
+    if (!candles || candles.length < 60) {
+      setResults(null);
+      return;
+    }
+    setResults(
+      BacktestEngine.runSimulation(candles, symbol, timeframe, {
+        sampleSize,
+        style,
+        minConfluence,
+        maxHoldBars: style === "SCALP" ? 25 : 45,
+      })
+    );
+  }, [symbol.ticker, timeframe, candles.length]);
 
   const handleRunBacktest = () => {
     setIsRunning(true);

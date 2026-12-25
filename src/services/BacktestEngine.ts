@@ -11,7 +11,7 @@
 
 import { StandardCandle } from "./MarketDataService";
 import { SyntheticSymbol } from "../data/symbols";
-import { computeEMA, computeRSI } from "../lib/quantEngine";
+import { computeEMASeries, computeRSISeries } from "../lib/quantEngine";
 
 export interface SimulatedTrade {
   id: string;
@@ -86,10 +86,10 @@ export class BacktestEngine {
     const highs = candles.map((c) => c.high);
     const lows = candles.map((c) => c.low);
 
-    // Compute indicators for multi-factor confluence
-    const rsi14 = computeRSI(closes, 14);
-    const ema20 = computeEMA(closes, 20);
-    const ema50 = computeEMA(closes, 50);
+    // Compute per-bar indicator series for multi-factor confluence
+    const rsi14 = computeRSISeries(closes, 14);
+    const ema20 = computeEMASeries(closes, 20);
+    const ema50 = computeEMASeries(closes, 50);
 
     const trades: SimulatedTrade[] = [];
     const minLookback = 30;

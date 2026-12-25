@@ -9,8 +9,9 @@
  * Provides instant HTTP POST dispatcher and webhook connection verification.
  */
 
-import { SyntheticSymbol } from "../data/symbols";
+import { SYNTHETIC_SYMBOLS, SyntheticSymbol } from "../data/symbols";
 import { formatPrice } from "../lib/quantEngine";
+import { getDerivSymbolName } from "./MarketDataService";
 
 export interface WebhookConfig {
   url: string;
@@ -91,7 +92,7 @@ export class WebhookDispatcherService {
       bot: "Synthetic-SMC-Trader",
       version: "2.5",
       symbol: p.symbol.ticker,
-      derivSymbol: p.symbol.marketType === "SYNTHETIC" ? `R_${p.symbol.ticker.replace(/\D/g, "")}` : p.symbol.ticker,
+      derivSymbol: p.symbol.marketType === "SYNTHETIC" ? getDerivSymbolName(p.symbol.ticker) : p.symbol.ticker,
       marketType: p.symbol.marketType,
       timeframe: p.timeframe,
       action: p.directionalBias === "BULLISH" ? "BUY" : "SELL",
@@ -262,14 +263,10 @@ export class WebhookDispatcherService {
   ): Promise<{ success: boolean; statusCode: number; message: string; latencyMs: number }> {
     const startTime = performance.now();
     try {
+      const testSymbol: SyntheticSymbol =
+        SYNTHETIC_SYMBOLS.find((s) => s.ticker === "V75") || SYNTHETIC_SYMBOLS[0];
       const dummyPayload: SignalExecutionPayload = {
-        symbol: {
-          ticker: "V75",
-          name: "Volatility 75 Index",
-          category: "Continuous Indices",
-          marketType: "SYNTHETIC",
-          description: "24/7 Volatility Index",
-        },
+        symbol: testSymbol,
         timeframe: "M5",
         tradingStyle: "SCALP",
         orderType: "BUY LIMIT",
@@ -309,7 +306,12 @@ export class WebhookDispatcherService {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        return {
+          url: typeof parsed.url === "string" ? parsed.url : "",
+          platform: parsed.platform || "DISCORD",
+          autoDispatchOnSetup: Boolean(parsed.autoDispatchOnSetup),
+        };
       }
     } catch {
       // fallback
@@ -323,7 +325,13 @@ export class WebhookDispatcherService {
 
   public static saveConfig(cfg: WebhookConfig): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      // Never persist secretKey or telegramChatId in plaintext localStorage
+      const safeConfig = {
+        url: cfg.url,
+        platform: cfg.platform,
+        autoDispatchOnSetup: Boolean(cfg.autoDispatchOnSetup),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeConfig));
     } catch {
       // Ignore
     }

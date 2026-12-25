@@ -373,6 +373,65 @@ export function computeEMA(candles: StandardCandle[], period: number): number {
   return Number(ema.toFixed(5));
 }
 
+export function computeRSISeries(closes: number[], period: number = 14): number[] {
+  const result = new Array<number>(closes.length).fill(50);
+  if (!closes || closes.length <= period) return result;
+
+  let gains = 0;
+  let losses = 0;
+  for (let i = 1; i <= period; i++) {
+    const change = closes[i] - closes[i - 1];
+    if (change >= 0) gains += change;
+    else losses += Math.abs(change);
+  }
+
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+  result[period] = avgLoss === 0 ? 100 : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(2));
+
+  for (let i = period + 1; i < closes.length; i++) {
+    const change = closes[i] - closes[i - 1];
+    const gain = change >= 0 ? change : 0;
+    const loss = change < 0 ? Math.abs(change) : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+    result[i] = avgLoss === 0 ? 100 : Number((100 - 100 / (1 + avgGain / avgLoss)).toFixed(2));
+  }
+
+  return result;
+}
+
+export function computeEMASeries(closes: number[], period: number): number[] {
+  if (!closes || closes.length === 0) return [];
+  const result = new Array<number>(closes.length);
+  const k = 2 / (period + 1);
+
+  if (closes.length < period) {
+    let ema = closes[0];
+    result[0] = ema;
+    for (let i = 1; i < closes.length; i++) {
+      ema = closes[i] * k + ema * (1 - k);
+      result[i] = Number(ema.toFixed(5));
+    }
+    return result;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < period; i++) {
+    sum += closes[i];
+    result[i] = Number((sum / (i + 1)).toFixed(5));
+  }
+
+  let ema = sum / period;
+  result[period - 1] = Number(ema.toFixed(5));
+  for (let i = period; i < closes.length; i++) {
+    ema = closes[i] * k + ema * (1 - k);
+    result[i] = Number(ema.toFixed(5));
+  }
+
+  return result;
+}
+
 export function computeIndicatorConfluence(candles: StandardCandle[], atr: number): IndicatorConfluence {
   const rsi = computeRSI(candles, 14);
   const ema20 = computeEMA(candles, 20);
