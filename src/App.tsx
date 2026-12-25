@@ -1170,7 +1170,7 @@ function QuantWorkstation({
             </button>
           </div>
 
-          <nav className="flex items-center gap-1 bg-[#DFE4EB] p-1 rounded-lg border border-slate-300">
+          <nav className="hidden md:flex items-center gap-1 bg-[#DFE4EB] p-1 rounded-lg border border-slate-300">
             <button
               onClick={() => setActiveTab("analyzer")}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
@@ -1322,7 +1322,7 @@ function QuantWorkstation({
       </div>
 
       {/* MAIN WORKSPACE CONTENT */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6">
         {/* ==========================================
             TAB 1: MULTI-ASSET QUANT TERMINAL
         ========================================== */}
@@ -1601,12 +1601,13 @@ function QuantWorkstation({
                   <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                     Chart Timeframe
                   </label>
-                  <div className="grid grid-cols-6 gap-1 bg-[#DFE4EB] p-1 rounded-lg border border-slate-300">
-                    {["M1", "M5", "M15", "M30", "H1", "H4"].map((tf) => (
+                  <div className="grid grid-cols-7 gap-1 bg-[#DFE4EB] p-1 rounded-lg border border-slate-300">
+                    {["S1", "M1", "M5", "M15", "M30", "H1", "H4"].map((tf) => (
                       <button
                         key={tf}
                         type="button"
                         onClick={() => setTimeframe(tf)}
+                        title={tf === "S1" ? "1-second candles (1s indices)" : undefined}
                         className={`py-1.5 rounded-md text-xs font-mono font-semibold transition-all cursor-pointer ${
                           timeframe === tf
                             ? "bg-emerald-600 text-white shadow-2xs"
@@ -2427,6 +2428,41 @@ function QuantWorkstation({
           onSave={handleQuickNoteSave}
         />
       )}
+
+      {/* MOBILE BOTTOM TAB BAR (primary navigation for touch devices) */}
+      <nav
+        aria-label="Primary"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-300 bg-[#ECEFF4]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4">
+          {(
+            [
+              { id: "analyzer", label: "Analyze", icon: LineChart },
+              { id: "calculator", label: "Risk", icon: CircleDollarSign },
+              { id: "journal", label: "Journal", icon: BookOpen },
+              { id: "databases", label: "Sync", icon: Settings },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  active ? "text-emerald-700" : "text-slate-600"
+                }`}
+              >
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
+

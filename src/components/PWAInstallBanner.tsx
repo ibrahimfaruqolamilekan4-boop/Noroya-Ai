@@ -11,7 +11,7 @@ export const PWAInstallBanner: React.FC = () => {
     <>
       {/* Offline Resilience Indicator */}
       {!isOnline && (
-        <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+        <div className="fixed bottom-20 md:bottom-4 left-4 z-50 flex items-center gap-2.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
           <WifiOff className="h-4 w-4 shrink-0" />
           <span>Offline Resilience Mode Active — Serving Cached Terminal &amp; Chart State</span>
         </div>

@@ -63,6 +63,10 @@ export interface MarketDataSubscriptionCallbacks {
 export function timeframeToDerivGranularity(tf: string): number {
   const normalized = tf.toUpperCase().trim();
   switch (normalized) {
+    case "S1":
+    case "1S":
+    case "1SEC":
+      return 1;
     case "M1":
     case "1M":
     case "1":

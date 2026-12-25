@@ -7,9 +7,39 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* ---------------------------------------------------------------------------
+   DESIGN TOKENS
+   One neutral ramp (slate-ish ink) + one restrained accent (emerald).
+   Components should read these variables instead of hardcoded hexes so the
+   theme can change in one place.
+   --------------------------------------------------------------------------- */
+:root {
+  --surface-page: #E4E8EE;
+  --surface-raised: #F1F4F8;
+  --surface-recessed: #DFE4EB;
+  --surface-header: rgba(236, 239, 244, 0.95);
+  --border-subtle: rgba(148, 163, 184, 0.35);
+  --border-strong: rgba(148, 163, 184, 0.55);
+
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-tertiary: #64748B;
+
+  --accent: #059669;
+  --accent-strong: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.10);
+
+  --state-long: #047857;
+  --state-short: #BE123C;
+  --state-warn: #B45309;
+
+  --radius-control: 8px;
+  --radius-panel: 12px;
+}
+
 body {
-  background-color: #E4E8EE;
-  color: #0F172A;
+  background-color: var(--surface-page);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -26,7 +56,7 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F3;
+  background: var(--surface-raised);
 }
 
 ::-webkit-scrollbar-thumb {
@@ -35,7 +65,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #059669;
+  background: var(--accent);
 }
 
 .glow-green {
@@ -57,4 +87,36 @@ body {
 
 .animate-scan {
   animation: scanning 2.5s linear infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   TYPE FLOOR
+   This UI is a data terminal: 9-11px labels are unreadable on phones and fail
+   AA at small sizes. Raise those arbitrary-size utilities to the 12px floor
+   without touching every component.
+   --------------------------------------------------------------------------- */
+[class~="text-[9px]"],
+[class~="text-[10px]"],
+[class~="text-[11px]"] {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Keep tight numeric chips from wrapping when the floor bumps their size */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+   ACCESSIBILITY
+   Visible focus ring for keyboard users on interactive controls.
+   --------------------------------------------------------------------------- */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

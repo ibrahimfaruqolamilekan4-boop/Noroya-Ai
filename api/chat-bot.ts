@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_PRIMARY_MODEL, getGeminiModelList, sanitizeModelConfig } from "./_lib/modelConfig.js";
 
 function getGeminiClient(customKey?: string): GoogleGenAI {
   const rawKey =
@@ -32,22 +33,14 @@ async function generateGeminiContent(
   primaryModel: string,
   params: any
 ): Promise<any> {
-  const uniqueModels = Array.from(
-    new Set([primaryModel, "gemini-4-hydrogen", "gemini-3.1-flash-lite"])
-  );
+  const uniqueModels = getGeminiModelList(primaryModel);
   const delayHelper = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   let lastError: any = null;
 
   for (const modelName of uniqueModels) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const sanitizedConfig = { ...(params.config || {}) };
-        if (modelName.startsWith("gemini-4")) {
-          delete sanitizedConfig.temperature;
-          delete sanitizedConfig.topP;
-          delete sanitizedConfig.topK;
-          delete sanitizedConfig.candidateCount;
-        }
+        const sanitizedConfig = sanitizeModelConfig(modelName, params.config || {});
         const response = await ai.models.generateContent({
           ...params,
           model: modelName,
@@ -167,7 +160,7 @@ Active market on screen: ${activeSymbol ? `${activeSymbol.name} (${activeSymbol.
     currentParts.push({ text: prompt });
     contents.push({ role: "user", parts: currentParts });
 
-    const response = await generateGeminiContent(ai, "gemini-4-hydrogen", {
+    const response = await generateGeminiContent(ai, GEMINI_PRIMARY_MODEL, {
       contents,
       config: {
         systemInstruction: companionDirective,

@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { getGeminiModelList } from "./_lib/modelConfig.js";
 
 function getGeminiClient(customKey?: string): GoogleGenAI {
   const rawKey = customKey || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
@@ -71,7 +72,7 @@ Respond strictly as raw valid JSON with this exact shape:
   "ruleCategory": "Scalp Rules" | "Stop Loss" | "Entry Timing" | "Risk Management" | "Psychology"
 }`;
 
-    const modelsToTry = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+    const modelsToTry = getGeminiModelList();
     let raw = "";
     let lastErr: any = null;
 
